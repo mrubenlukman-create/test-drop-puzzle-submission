@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio - art generator + level editor</title>
+<style>
+  :root { --bg:#17201a; --panel:#1f2c23; --line:#34493a; --ink:#e8f2e8; --mute:#9db3a0; --acc:#ffbf2f; --ok:#58c46a; --bad:#ef6b5a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI",system-ui,sans-serif; }
+  header { display:flex; gap:14px; align-items:center; padding:10px 18px; background:#101812; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:16px; margin:0 14px 0 0; }
+  .tab { background:none; border:0; color:var(--mute); font:inherit; font-weight:600; padding:6px 12px; border-radius:8px; cursor:pointer; }
+  .tab.on { background:var(--panel); color:var(--acc); }
+  a { color:var(--acc); }
+  main { max-width:1180px; margin:0 auto; padding:16px 18px 60px; }
+  .banner { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:14px; }
+  .banner.warn { border-color:#8a6a1f; background:#2b2616; }
+  .banner b { color:var(--acc); }
+  code { background:#0e1511; padding:1px 5px; border-radius:4px; }
+  h2 { font-size:15px; margin:22px 0 8px; display:flex; align-items:center; gap:10px; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:20px; background:#0e1511; color:var(--mute); }
+  .pill.ok { color:var(--ok); } .pill.bad { color:var(--bad); }
+  button, select, input, textarea { font:inherit; color:var(--ink); }
+  .btn { background:#2c4a34; border:1px solid #3f6b4a; border-radius:8px; padding:5px 11px; cursor:pointer; }
+  .btn:hover { background:#355a3f; } .btn:disabled { opacity:.4; cursor:not-allowed; }
+  .btn.acc { background:var(--acc); color:#2a1f00; border-color:var(--acc); font-weight:700; }
+  .btn.bad { background:#4a2a26; border-color:#7a3a33; }
+  .btn.sm { padding:2px 8px; font-size:12px; }
+  input[type=text], input[type=number], select, textarea { background:#0e1511; border:1px solid var(--line); border-radius:6px; padding:4px 7px; }
+  /* art */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .card .top { display:flex; gap:10px; }
+  .thumb { width:96px; height:96px; flex:none; background:#0e1511 repeating-conic-gradient(#16211a 0 25%, #1c2a20 0 50%) 0 0/16px 16px; border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px solid var(--line); }
+  .thumb img { max-width:100%; max-height:100%; display:block; }
+  .name { font-weight:700; word-break:break-all; }
+  .meta { color:var(--mute); font-size:12px; }
+  .cands { display:flex; gap:8px; flex-wrap:wrap; }
+  .cand { background:#0e1511; border:1px solid var(--line); border-radius:8px; padding:6px; width:150px; }
+  .cand img { width:100%; max-height:150px; object-fit:contain; display:block; border-radius:5px; }
+  .cand .row { display:flex; gap:5px; margin-top:5px; }
+  .job { font-size:12px; color:var(--mute); } .job.err { color:var(--bad); } .job.run { color:var(--acc); }
+  details summary { cursor:pointer; color:var(--mute); font-size:12px; }
+  details pre { white-space:pre-wrap; background:#0e1511; border-radius:6px; padding:8px; font-size:12px; margin:6px 0 0; max-height:170px; overflow:auto; }
+  /* levels */
+  .lv-wrap { display:grid; grid-template-columns:200px 1fr; gap:16px; }
+  .lvlist button { display:block; width:100%; text-align:left; margin-bottom:6px; }
+  .lvlist button.on { outline:2px solid var(--acc); }
+  fieldset { border:1px solid var(--line); border-radius:10px; margin:0 0 12px; padding:10px 12px; background:var(--panel); }
+  legend { color:var(--acc); font-weight:700; padding:0 6px; }
+  .form { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px 14px; }
+  .form label { display:flex; flex-direction:column; gap:2px; font-size:12px; color:var(--mute); }
+  table { border-collapse:collapse; width:100%; }
+  td, th { padding:3px 6px; text-align:left; font-size:13px; } th { color:var(--mute); font-weight:600; font-size:12px; }
+  .board { display:grid; gap:4px; background:#12301c; padding:8px; border-radius:10px; width:max-content; }
+  .bc { width:54px; height:54px; border-radius:6px; border:2px solid #fff; background-size:cover; position:relative; font-size:10px; }
+  .bc i { position:absolute; left:2px; bottom:0; font-style:normal; font-weight:700; color:#fff; text-shadow:0 0 3px #000; }
+  .decks { display:flex; gap:4px; margin-bottom:6px; }
+  .dk { width:54px; background:#2f7fe0; border-radius:6px; color:#fff; text-align:center; font-weight:700; padding:3px 0; font-size:12px; border:2px solid #cfe6ff; }
+  .chk { display:flex; flex-direction:column; gap:3px; margin-top:8px; }
+  .chk div::before { content:"\25CF "; } .chk .ok::before { color:var(--ok); } .chk .bad::before { color:var(--bad); } .chk .mid::before { color:var(--acc); }
+  .seeds { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .toast { position:fixed; right:16px; bottom:16px; background:#101812; border:1px solid var(--acc); padding:10px 14px; border-radius:10px; display:none; max-width:360px; z-index:20; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Studio</h1>
+  <button class="tab on" data-tab="art">Art generator</button>
+  <button class="tab" data-tab="levels">Level editor</button>
+  <span style="flex:1"></span>
+  <a href="/game.html" target="_blank">Open game &#8599;</a>
+</header>
+<main>
+  <section id="art"></section>
+  <section id="levels" style="display:none"></section>
+</main>
+<div class="toast" id="toast"></div>
+<iframe id="gameFrame" src="/game.html" style="display:none" title="game (hidden, reads built-in levels)"></iframe>
+
+<script src="/engine.js"></script>
+<script>
+const $ = (q, r=document) => r.querySelector(q);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api = async (path, body) => {
+  const opt = body === undefined ? {} : { method:'POST', headers:{'X-Studio':'1','Content-Type':'application/json'}, body: typeof body==='string'?body:JSON.stringify(body) };
+  const r = await fetch(path, opt); let j = null; try { j = await r.json(); } catch(e){}
+  if(!r.ok) throw new Error((j && j.error) || ('HTTP '+r.status));
+  return j;
+};
+function toast(msg, ms=3500){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none',ms); }
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+  $('#art').style.display = b.dataset.tab==='art' ? '' : 'none'; $('#levels').style.display = b.dataset.tab==='levels' ? '' : 'none';
+  if(b.dataset.tab==='levels') initLevels();
+});
+
+/* ======================= ART GENERATOR ======================= */
+let S = null, lastHash = '', queue = null;
+const MIN = { sq:[1024,1024,1], tall:[512,1024,.5], wide:[1024,512,2] };
+function sizeBadge(it){
+  const p = it.picture; if(!p) return '<span class="pill">no picture yet</span>';
+  const [mw,mh,ratio] = MIN[it.shape]; const okRatio = Math.abs(p.w/p.h - ratio) < 0.01, okSize = p.w>=mw && p.h>=mh;
+  return `<span class="pill ${okRatio&&okSize?'ok':'bad'}">${p.w}x${p.h} ${okRatio?'ratio ok':'wrong ratio'}${okSize?'':' - too small'}</span>`;
+}
+function jobLine(j){ if(!j) return ''; const cls = j.state==='error'?'err':j.state==='running'?'run':''; return `<div class="job ${cls}">${esc(j.state)}: ${esc(j.message||'')}</div>`; }
+function itemCard(it){
+  const run = it.job && it.job.state==='running';
+  const cands = it.candidates.map(c => `<div class="cand"><img src="/generated/${encodeURIComponent(c)}" alt=""><div class="row">
+      <button class="btn acc sm" data-act="accept" data-file="${it.file}" data-cand="${c}">Accept</button>
+      <button class="btn bad sm" data-act="reject" data-file="${it.file}" data-cand="${c}">Reject</button></div></div>`).join('');
+  return `<div class="card" id="c_${it.file}"><div class="top">
+      <div class="thumb">${it.picture ? `<img src="/pictures/${it.file}.png?v=${it.picture.kb}" alt="">` : '<span class="meta">empty</span>'}</div>
+      <div style="flex:1;min-width:0"><div class="name">${it.file}</div><div class="meta">${it.shape} - asks Gemini for ${it.aspect}${it.useAnchor?' + strawberry as style reference':' (style anchor)'}</div>
+      <div style="margin:4px 0">${sizeBadge(it)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-act="gen" data-file="${it.file}" ${(!S.keyPresent||run)?'disabled':''}>${run?'Working...':'Generate'}</button>
+      <button class="btn sm" data-act="copy" data-file="${it.file}">Copy prompt</button></div></div></div>
+    ${jobLine(it.job)}
+    ${cands ? `<div class="cands">${cands}</div>` : ''}
+    <details><summary>Prompt</summary><pre>${esc(it.prompt)}</pre></details></div>`;
+}
+function renderArt(){
+  const total = S.items.length, done = S.items.filter(i=>i.picture).length;
+  let h = '';
+  if(!S.keyPresent) h += `<div class="banner warn"><b>No Gemini API key found.</b> Create your own key in Google AI Studio (aistudio.google.com), then either set the <code>GEMINI_API_KEY</code> environment variable or put the key alone on one line in <code>tools\\.gemini_key</code>, and restart the studio. The key stays on this computer: it is never shown here and never sent anywhere except to Google. Until then you can still use <b>Copy prompt</b> and paste into the Gemini app.</div>`;
+  else h += `<div class="banner">Key found. Model: <code>${esc(S.model)}</code> (change in <code>tools\\studio.config.json</code>). Each Generate sends one prompt${''} (plus the strawberry reference) to Google and may use your quota or billing: check your plan in AI Studio first.</div>`;
+  h += `<div class="banner"><b>${done}/${total}</b> pictures saved in <code>pictures/</code> &middot; <b>${S.rejectedCount}</b> rejected images kept in <code>rejected/</code> (reasons in <code>rejected/reasons.md</code>, for the write-up). Generated images land in <code>generated/</code> first: you pick Accept or Reject. Accept crops to the exact ratio and saves a PNG in <code>pictures/</code>.</div>`;
+  for(let lv=1; lv<=5; lv++){
+    const its = S.items.filter(i=>i.level===lv); if(!its.length) continue;
+    const have = its.filter(i=>i.picture).length, miss = its.filter(i=>!i.picture && !i.candidates.length && !(i.job&&i.job.state==='running'));
+    h += `<h2>Level ${lv} <span class="pill ${have===its.length?'ok':''}">${have}/${its.length}</span>
+      <button class="btn sm" data-act="genall" data-level="${lv}" ${(!S.keyPresent||!miss.length||queue)?'disabled':''}>Generate missing (${miss.length})</button>
+      ${queue && queue.level===lv ? `<button class="btn bad sm" data-act="cancelq">Stop queue</button> <span class="meta">${esc(queue.msg||'')}</span>`:''}</h2><div class="grid">${its.map(itemCard).join('')}</div>`;
+  }
+  $('#art').innerHTML = h;
+}
+async function loadState(force){
+  try { S = await api('/api/state'); } catch(e){ $('#art').innerHTML = `<div class="banner warn">Cannot reach the studio server: ${esc(e.message)}. Start it with <code>tools\\studio.ps1</code>.</div>`; return; }
+  picExists = {}; S.items.forEach(i => { if(i.picture) picExists[i.file] = true; });
+  const hash = JSON.stringify(S); if(!force && hash===lastHash) return; lastHash = hash;
+  const open = new Set([...document.querySelectorAll('#art details[open]')].map(d => d.closest('.card').id));
+  const y = scrollY; renderArt();
+  open.forEach(id => { const d = document.querySelector('#'+CSS.escape(id)+' details'); if(d) d.open = true; }); scrollTo(0,y);
+}
+async function waitJob(file){
+  for(let i=0;i<150;i++){ await new Promise(r=>setTimeout(r,2000)); await loadState();
+    const it = S.items.find(x=>x.file===file); if(it && it.job && it.job.state!=='running') return it.job; }
+  return null;
+}
+async function runQueue(level){
+  const files = S.items.filter(i=>i.level===level && !i.picture && !i.candidates.length).map(i=>i.file);
+  if(!files.length) return;
+  if(!confirm(`Generate ${files.length} pictures for Level ${level}, one after another, with Gemini?\nEach one is a request to Google using your own key and may use your quota or billing.`)) return;
+  queue = { level, stop:false, msg:'' }; renderArt();
+  for(let i=0;i<files.length && !queue.stop;i++){
+    queue.msg = `${i+1}/${files.length}: ${files[i]}`; renderArt();
+    try { await api('/api/generate', {file:files[i], count:1}); } catch(e){ toast(e.message); break; }
+    const j = await waitJob(files[i]); if(!j || j.state==='error'){ toast('Stopped: '+(j?j.message:'timeout')); break; }
+  }
+  queue = null; await loadState(true);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return; const act = b.dataset.act, file = b.dataset.file;
+  try {
+    if(act==='gen'){ await api('/api/generate', {file, count:1}); toast('Started '+file); await loadState(true); }
+    else if(act==='copy'){ const it = S.items.find(x=>x.file===file); await navigator.clipboard.writeText(it.prompt); toast('Prompt copied. Paste it in Gemini'+(it.useAnchor?' (attach the strawberry first)':'')+'.'); }
+    else if(act==='accept'){ const r = await api('/api/accept', {file, candidate:b.dataset.cand}); toast(`Saved pictures/${file}.png (${r.w}x${r.h})`); await loadState(true); }
+    else if(act==='reject'){ const why = prompt('Why reject this image? (one line, goes into the write-up)\ne.g. object too small / text in the picture / style drift', ''); if(why===null) return;
+      await api('/api/reject', {file, candidate:b.dataset.cand, reason:why}); toast('Moved to rejected/'); await loadState(true); }
+    else if(act==='genall'){ runQueue(+b.dataset.level); }
+    else if(act==='cancelq'){ if(queue) queue.stop = true; }
+  } catch(err){ toast('Error: '+err.message, 6000); }
+});
+loadState(true); setInterval(() => { if($('#art').style.display!=='none') loadState(); }, 2500);
+
+/* ======================= LEVEL EDITOR ======================= */
+let LV = null, cur = 0, picExists = {}, builtIn = null, seedList = [];
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const clone = o => JSON.parse(JSON.stringify(o, (k,v)=>k==='_built'?undefined:v));
+async function getBuiltIn(){
+  const fr = $('#gameFrame');
+  for(let i=0;i<60;i++){ const dp = fr.contentWindow && fr.contentWindow.__dp; if(dp && dp.LEVELS && dp.LEVELS.length) return clone(dp.LEVELS); await new Promise(r=>setTimeout(r,150)); }
+  throw new Error('could not read built-in levels');
+}
+async function initLevels(){
+  if(LV) { renderLevels(); return; }
+  try { const j = await api('/api/levels'); LV = j && j.levels ? clone(j.levels) : null; } catch(e){}
+  if(!LV) LV = await getBuiltIn();
+  renderLevels();
+}
+function cardStyle(L, code){
+  const id = code[0], pr = +code[1], pc = +code[2], p = L.pics[id]; if(!p) return `background:#555`;
+  const {rows,cols} = CUT[p.cut];
+  if(!picExists[p.file]) return `background:${p.bg}`;
+  return `background-image:url(/pictures/${p.file}.png);background-size:${cols*100}% ${rows*100}%;background-position:${cols>1?pc*100/(cols-1):0}% ${rows>1?pr*100/(rows-1):0}%;background-color:${p.bg}`;
+}
+function evaluate(L){
+  const res = { errors:[], notes:[] };
+  const c = clone(L); let b;
+  try { b = buildLevel(c); } catch(e){ res.errors.push('Cannot build this level: '+e.message); return res; }
+  if(!b.board || b.board.length!==L.h || b.board.some(r=>!r||r.length!==L.w || r.some(x=>!x))) { res.errors.push(`Board is not exactly full (${L.w}x${L.h}). Pictures not in the decks must add up to ${L.w*L.h} cards.`); return res; }
+  res.b = b; const st = mkState(b,c); res.cards = cardsLeft(st); res.deckCards = st.decks.reduce((a,d)=>a+d.length,0);
+  const cuts = new Set(Object.values(L.pics).map(p=>p.cut)); res.mixed = cuts.size>1;
+  const pre = cloneState(st); settle(pre); res.startSolved = cardsLeft(pre) < cardsLeft(st);
+  const t0 = performance.now(); const sol = solve(st, 6000); res.ms = Math.round(performance.now()-t0);
+  res.sol = sol; res.moves = sol ? sol.length : null;
+  if(sol && sol.length && !res.startSolved){ const t = cloneState(st); const p = planMove(t, ...sol[0]); if(p){ applyPlan(t,p); const n = cardsLeft(t); settle(t); res.firstMatch = cardsLeft(t) < n; } }
+  return res;
+}
+function renderLevels(){
+  const L = LV[cur]; const ev = evaluate(L);
+  const ids = Object.keys(L.pics);
+  const deck = new Set((L.build.deckPics||[]));
+  let h = `<div class="banner">Edits are saved to <code>levels.json</code>. The game (<a href="/game.html" target="_blank">game.html</a>) reads that file when it opens; delete it (Reset) to go back to the built-in levels. Winnability is checked with the same engine and a solver; the move count is the solver's estimate, real players need more.</div>
+  <div class="lv-wrap"><div class="lvlist">${LV.map((l,i)=>`<button class="btn ${i===cur?'on':''}" data-lv="${i}">${esc(l.title)}<br><span class="meta">${esc(l.theme)} - ${l.w}x${l.h}</span></button>`).join('')}
+    <hr style="border-color:var(--line)"><button class="btn acc" id="saveLv" style="width:100%">Save levels.json</button>
+    <button class="btn" id="resetLv" style="width:100%;margin-top:6px">Reset to built-in</button></div><div>`;
+  h += `<fieldset><legend>${esc(L.title)}</legend><div class="form">
+    <label>Theme<input type="text" data-f="theme" value="${esc(L.theme)}"></label>
+    <label>Board width<select data-f="w">${[4,5,6].map(n=>`<option ${n===L.w?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Board height<select data-f="h">${[4,5,6].map(n=>`<option ${n===L.h?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Deck card back<select data-f="back"><option value="a" ${L.back==='a'?'selected':''}>a (blue)</option><option value="b" ${L.back==='b'?'selected':''}>b (purple, hardest level)</option></select></label>
+    <label>Build mode<select data-b="mode"><option value="tile" ${L.build.mode==='tile'?'selected':''}>tile (solved 4x4 layout, scrambled)</option><option value="mix" ${L.build.mode==='mix'?'selected':''}>mix (shuffle board; deck pictures whole)</option><option value="pool" ${L.build.mode==='pool'?'selected':''}>pool (shuffle all; split board/decks)</option></select></label>
+    <label>Seed<input type="number" min="1" data-b="seed" value="${L.build.seed}"></label>
+    ${L.build.mode==='tile' ? `<label>Scramble swaps (k)<input type="number" min="1" max="40" data-b="k" value="${L.build.k||5}"></label>` : ''}
+    <label style="grid-column:1/-1">Tip shown to the player<input type="text" data-f="tip" value="${esc(L.tip||'')}"></label></div></fieldset>`;
+  h += `<fieldset><legend>Pictures (${ids.length})</legend><table><tr><th>id</th><th>cut</th><th>file name (in pictures/)</th><th>placeholder</th><th>colour</th><th>in decks</th><th>art</th><th></th></tr>
+    ${ids.map(id=>{ const p=L.pics[id]; return `<tr><td>${id}</td><td><select data-p="${id}" data-k="cut">${['sq','tall','wide'].map(c=>`<option ${c===p.cut?'selected':''}>${c}</option>`).join('')}</select></td>
+      <td><input type="text" style="width:230px" data-p="${id}" data-k="file" value="${esc(p.file)}"></td><td><input type="text" style="width:46px" data-p="${id}" data-k="emoji" value="${esc(p.emoji||'')}"></td>
+      <td><input type="color" data-p="${id}" data-k="bg" value="${p.bg}"></td><td><input type="checkbox" data-d="${id}" ${deck.has(id)?'checked':''}></td>
+      <td>${picExists[p.file]?'<span class="pill ok">has art</span>':'<span class="pill">placeholder</span>'}</td><td><button class="btn sm bad" data-rm="${id}">x</button></td></tr>`; }).join('')}</table>
+    <button class="btn sm" id="addPic" style="margin-top:6px">+ Add picture</button></fieldset>`;
+  h += `<fieldset><legend>Check</legend>`;
+  if(ev.errors.length) h += `<div class="chk">${ev.errors.map(e=>`<div class="bad">${esc(e)}</div>`).join('')}</div>`;
+  else {
+    h += `<div class="chk">
+      <div class="${ev.moves?'ok':'bad'}">${ev.moves ? `Winnable: solver finds a win in ${ev.moves} moves (${ev.ms} ms)` : 'Solver found NO win within its limit. Change the seed or the setup (a level must be winnable).'}</div>
+      <div class="${ev.startSolved?'bad':'ok'}">${ev.startSolved?'A picture is already complete at the start (it would vanish before the player moves). Change the seed.':'No picture is complete at the start'}</div>
+      <div class="${ev.firstMatch?'ok':'mid'}">${ev.firstMatch?'The first move of the solution makes a match (good for beginners)':'The first solver move does not complete a picture'}</div>
+      <div class="${ev.mixed?'ok':'mid'}">${ev.mixed?'Mixes cuts':'Only one cut in this level'} &middot; ${ev.cards} cards: ${L.w*L.h} on the board, ${ev.deckCards} in the decks</div></div>`;
+    h += `<div style="display:flex;gap:18px;margin-top:12px;flex-wrap:wrap"><div><div class="meta">Decks (cards left per column)</div><div class="decks" style="width:${L.w*58}px">${ev.b.decks.map(d=>`<div class="dk">${d.length}</div>`).join('')}</div>
+      <div class="meta">Starting board</div><div class="board" style="grid-template-columns:repeat(${L.w},54px)">${ev.b.board.flat().map(code=>`<div class="bc" style="${cardStyle(L,code)}"><i>${code}</i></div>`).join('')}</div></div></div>`;
+  }
+  h += `<div style="margin-top:10px"><button class="btn" id="findSeeds">Find good seeds (1-60)</button> <span class="meta" id="seedMsg"></span><div class="seeds" id="seedList">${seedList.map(s=>`<button class="btn sm" data-seed="${s.seed}">seed ${s.seed}: ${s.moves} moves${s.first?' *':''}</button>`).join('')}</div>
+    <div class="meta">* = first move makes a match. Seeds are listed only if the level is winnable and nothing is complete at the start.</div></div></fieldset>`;
+  h += `</div></div>`;
+  $('#levels').innerHTML = h;
+}
+async function findSeeds(){
+  const L = LV[cur], keep = L.build.seed, out = [], msg = $('#seedMsg');
+  for(let s=1; s<=60; s++){
+    msg.textContent = `checking seed ${s}/60 ...`; await new Promise(r=>setTimeout(r,0));
+    const c = clone(L); c.build.seed = s; const e = evaluate(c);
+    if(!e.errors.length && e.moves && !e.startSolved) out.push({seed:s, moves:e.moves, first:!!e.firstMatch});
+  }
+  L.build.seed = keep; seedList = out.sort((a,b)=>a.moves-b.moves); renderLevels();
+}
+document.addEventListener('change', e => {
+  const t = e.target; if(!t.closest('#levels') || !LV) return; const L = LV[cur];
+  if(t.dataset.f){ L[t.dataset.f] = (t.dataset.f==='w'||t.dataset.f==='h') ? +t.value : t.value; seedList = []; }
+  else if(t.dataset.b){ L.build[t.dataset.b] = t.dataset.b==='mode' ? t.value : +t.value; if(t.dataset.b==='mode') seedList = []; }
+  else if(t.dataset.p){ L.pics[t.dataset.p][t.dataset.k] = t.value; seedList = []; }
+  else if(t.dataset.d){ const s = new Set(L.build.deckPics||[]); t.checked ? s.add(t.dataset.d) : s.delete(t.dataset.d); L.build.deckPics = [...s]; seedList = []; }
+  else return;
+  renderLevels();
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#levels button'); if(!b || !LV) return; const L = LV[cur];
+  if(b.dataset.lv !== undefined){ cur = +b.dataset.lv; seedList = []; renderLevels(); }
+  else if(b.dataset.seed){ L.build.seed = +b.dataset.seed; renderLevels(); }
+  else if(b.dataset.rm){ delete L.pics[b.dataset.rm]; L.build.deckPics = (L.build.deckPics||[]).filter(x=>x!==b.dataset.rm); seedList = []; renderLevels(); }
+  else if(b.id==='addPic'){ const id = [...LETTERS].find(c=>!L.pics[c]); if(!id) return toast('No more letters.');
+    const n = Object.keys(L.pics).length+1; L.pics[id] = { cut:'sq', file:`L${cur+1}_${String(n).padStart(2,'0')}_sq_new`, emoji:'?', bg:'#888888' }; seedList = []; renderLevels(); }
+  else if(b.id==='findSeeds'){ b.disabled = true; await findSeeds(); }
+  else if(b.id==='saveLv'){
+    const bad = LV.map((l,i)=>({i,e:evaluate(l)})).filter(x=>x.e.errors.length || !x.e.moves || x.e.startSolved);
+    if(bad.length && !confirm(`Level ${bad.map(x=>x.i+1).join(', ')} has a problem (not winnable, not full, or a picture complete at the start). Save anyway?`)) return;
+    try { await api('/api/levels', {version:1, levels:LV.map(l=>clone(l))}); toast('Saved levels.json. Reload the game to play it.'); } catch(err){ toast('Save failed: '+err.message, 6000); } }
+  else if(b.id==='resetLv'){ if(!confirm('Go back to the built-in levels? (your levels.json is kept as levels.backup.json)')) return;
+    try { await api('/api/levels/reset', {}); LV = await getBuiltIn(); seedList = []; renderLevels(); toast('Reset.'); } catch(err){ toast(err.message); } }
+});
+setInterval(() => { if(S) { picExists = {}; S.items.forEach(i => { if(i.picture) picExists[i.file] = true; }); } }, 1000);
+</script>
+</body>
+</html>
